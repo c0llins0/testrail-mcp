@@ -1,9 +1,39 @@
 """MCP server implementation for TestRail."""
+import ast
+import json
+from pathlib import Path
 from typing import Dict, List, Any, Optional, Union
 from fastmcp import FastMCP
 
 from testrail_mcp.testrail_client import TestRailClient
 from testrail_mcp.config import TESTRAIL_URL, TESTRAIL_USERNAME, TESTRAIL_API_KEY
+
+
+def _normalize_custom_fields(
+    value: Optional[Union[Dict[str, Any], str]] = None,
+    file_path: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Ensure custom_fields is a dict; parse JSON/repr string or read from file."""
+    if file_path:
+        path = Path(file_path).expanduser()
+        if path.is_file():
+            try:
+                value = json.loads(path.read_text())
+            except (json.JSONDecodeError, OSError, TypeError):
+                value = None
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (json.JSONDecodeError, TypeError):
+            try:
+                value = ast.literal_eval(value)
+            except (ValueError, SyntaxError, TypeError):
+                return None
+    if isinstance(value, dict):
+        return value
+    return None
 
 
 class TestRailMCPServer(FastMCP):
@@ -124,14 +154,17 @@ class TestRailMCPServer(FastMCP):
             estimate: Optional[str] = None,
             milestone_id: Optional[int] = None,
             refs: Optional[str] = None,
+            custom_preconds: Optional[str] = None,
             custom_steps: Optional[str] = None,
             custom_expected: Optional[str] = None,
             custom_steps_separated: Optional[List[Dict[str, str]]] = None,
-            steps_separated: Optional[List[Dict[str, str]]] = None
+            steps_separated: Optional[List[Dict[str, str]]] = None,
+            custom_fields: Optional[Union[Dict[str, Any], str]] = None,
+            custom_fields_file: Optional[str] = None
         ) -> Dict:
             """
             Add a new test case.
-            
+
             Args:
                 section_id: The ID of the section
                 title: The title of the test case
@@ -140,18 +173,14 @@ class TestRailMCPServer(FastMCP):
                 estimate: The estimate, e.g. '30s' or '1m 45s' (optional)
                 milestone_id: The ID of the milestone (optional)
                 refs: A comma-separated list of references (optional)
-                custom_steps: Steps as string
-                custom_expected: case expected result
-                custom_steps_separated: A list of test steps (optional), each with fields:
-                    - content: The text contents of the "Step" field
-                    - expected: The text contents of the "Expected Result" field
-                    - additional_info: The text contents of the "Additional Info" field
-                    - refs: Reference information for the "References" field
-                steps_separated: A list of test steps (optional), each with fields:
-                    - content: The text contents of the "Step" field
-                    - expected: The text contents of the "Expected Result" field
-                    - additional_info: The text contents of the "Additional Info" field
-                    - refs: Reference information for the "References" field
+                custom_preconds: Preconditions for the test case (optional)
+                custom_steps: Steps as string (optional)
+                custom_expected: Case expected result (optional)
+                custom_steps_separated: A list of test steps (optional), each with content, expected, etc.
+                steps_separated: A list of test steps (optional)
+                custom_fields: Project-specific custom fields as dict or JSON string (optional).
+                custom_fields_file: Path to a JSON file containing custom fields (optional).
+                    If both are set, custom_fields_file is merged first, then custom_fields.
             """
             data = {'title': title}
             if type_id is not None:
@@ -164,6 +193,8 @@ class TestRailMCPServer(FastMCP):
                 data['milestone_id'] = milestone_id
             if refs is not None:
                 data['refs'] = refs
+            if custom_preconds is not None:
+                data['custom_preconds'] = custom_preconds
             if custom_steps_separated is not None:
                 data['custom_steps_separated'] = custom_steps_separated
             if steps_separated is not None:
@@ -172,6 +203,11 @@ class TestRailMCPServer(FastMCP):
                 data['custom_steps'] = custom_steps
             if custom_expected is not None:
                 data['custom_expected'] = custom_expected
+            fields_file = _normalize_custom_fields(file_path=custom_fields_file)
+            fields_arg = _normalize_custom_fields(custom_fields)
+            fields = {**(fields_file or {}), **(fields_arg or {})}
+            if fields:
+                data.update(fields)
             return self.client.add_case(section_id, data)
         
         @self.tool("update_case", description="Update an existing test case")
@@ -183,14 +219,17 @@ class TestRailMCPServer(FastMCP):
             estimate: Optional[str] = None,
             milestone_id: Optional[int] = None,
             refs: Optional[str] = None,
+            custom_preconds: Optional[str] = None,
             custom_steps: Optional[str] = None,
             custom_expected: Optional[str] = None,
             custom_steps_separated: Optional[List[Dict[str, str]]] = None,
-            steps_separated: Optional[List[Dict[str, str]]] = None
+            steps_separated: Optional[List[Dict[str, str]]] = None,
+            custom_fields: Optional[Union[Dict[str, Any], str]] = None,
+            custom_fields_file: Optional[str] = None
         ) -> Dict:
             """
             Update an existing test case.
-            
+
             Args:
                 case_id: The ID of the test case
                 title: The title of the test case (optional)
@@ -199,17 +238,13 @@ class TestRailMCPServer(FastMCP):
                 estimate: The estimate, e.g. '30s' or '1m 45s' (optional)
                 milestone_id: The ID of the milestone (optional)
                 refs: A comma-separated list of references (optional)
-                custom_expected: case expected result
-                custom_steps_separated: A list of test steps (optional), each with fields:
-                    - content: The text contents of the "Step" field
-                    - expected: The text contents of the "Expected Result" field
-                    - additional_info: The text contents of the "Additional Info" field
-                    - refs: Reference information for the "References" field
-                steps_separated: A list of test steps (optional), each with fields:
-                    - content: The text contents of the "Step" field
-                    - expected: The text contents of the "Expected Result" field
-                    - additional_info: The text contents of the "Additional Info" field
-                    - refs: Reference information for the "References" field
+                custom_preconds: Preconditions for the test case (optional)
+                custom_steps: Steps as string (optional)
+                custom_expected: Case expected result (optional)
+                custom_steps_separated: A list of test steps (optional)
+                steps_separated: A list of test steps (optional)
+                custom_fields: Project-specific custom fields as dict or JSON string (optional)
+                custom_fields_file: Path to a JSON file containing custom fields (optional)
             """
             data = {}
             if title is not None:
@@ -224,6 +259,8 @@ class TestRailMCPServer(FastMCP):
                 data['milestone_id'] = milestone_id
             if refs is not None:
                 data['refs'] = refs
+            if custom_preconds is not None:
+                data['custom_preconds'] = custom_preconds
             if custom_steps_separated is not None:
                 data['custom_steps_separated'] = custom_steps_separated
             if steps_separated is not None:
@@ -232,6 +269,11 @@ class TestRailMCPServer(FastMCP):
                 data['custom_steps'] = custom_steps
             if custom_expected is not None:
                 data['custom_expected'] = custom_expected
+            fields_file = _normalize_custom_fields(file_path=custom_fields_file)
+            fields_arg = _normalize_custom_fields(custom_fields)
+            fields = {**(fields_file or {}), **(fields_arg or {})}
+            if fields:
+                data.update(fields)
             return self.client.update_case(case_id, data)
         
         @self.tool("delete_case", description="Delete a test case")
