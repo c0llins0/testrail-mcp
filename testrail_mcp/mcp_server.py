@@ -28,6 +28,11 @@ class TestRailMCPServer(FastMCP):
         def get_projects() -> List[Dict]:
             """Get all projects."""
             return self.client.get_projects()
+
+        @self.tool("get_suites", description="Get all test suites for a project")
+        def get_suites(project_id: int) -> List[Dict]:
+            """Get all test suites for a project (required for multi-suite projects)."""
+            return self.client.get_suites(project_id)
         
         @self.tool("add_project", description="Add a new project")
         def add_project(

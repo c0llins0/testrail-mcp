@@ -118,7 +118,13 @@ class TestRailClient:
     def delete_project(self, project_id: int) -> Dict:
         """Delete a project."""
         return self._send_request('POST', f'delete_project/{project_id}')
-    
+
+    # Suites API
+    def get_suites(self, project_id: int) -> List[Dict]:
+        """Get all test suites for a project."""
+        response = self._send_request('GET', f'get_suites/{project_id}')
+        return response.get('suites', [])
+
     # Runs API
     def get_run(self, run_id: int) -> Dict:
         """Get a test run by ID."""
