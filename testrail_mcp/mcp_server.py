@@ -261,17 +261,17 @@ class TestRailMCPServer(FastMCP):
 
         @self.tool("get_sections", description="Retrieves all sections for a specified project and or suite")
         def get_sections(
-            project_id : int,
-            suite_id: Optional[int] = None ) -> Dict:
+            project_id: int,
+            suite_id: Optional[int] = None
+        ) -> List[Dict]:
             """
             Retrieves all sections for a specified project and suite
-            
+
             Args:
                 project_id: The ID of the project
-                suite_id: The ID of the test suite (Optional)
-
+                suite_id: The ID of the test suite (optional, required for multi-suite projects)
             """
-            return self.client.get_sections(project_id,suite_id)
+            return self.client.get_sections(project_id, suite_id)
 
         @self.tool("add_section", description="Creates a new section in a TestRail project")
         def add_section(
