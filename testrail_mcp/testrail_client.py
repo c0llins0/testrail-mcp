@@ -191,10 +191,13 @@ class TestRailClient:
         """Get a specific section"""
         return self._send_request('GET', f'get_section/{section_id}')
 
-    def get_sections(self, project_id: int, suite_id:Optional[int] = None, params:Optional[Dict] = None) -> Dict:
-        """Get all sections for a project"""
-        query_params = {**params, "suite_id": suite_id} if suite_id else params
-        return self._send_request('GET', f'get_sections/{project_id}',{params : query_params})
+    def get_sections(self, project_id: int, suite_id: Optional[int] = None, params: Optional[Dict] = None) -> List[Dict]:
+        """Get all sections for a project (suite_id required for multi-suite projects)."""
+        uri = f'get_sections/{project_id}'
+        if suite_id is not None:
+            uri += f'&suite_id={suite_id}'
+        response = self._send_request('GET', uri)
+        return response.get('sections', [])
 
     def add_section(self, project_id:int, data:Dict) -> Dict:
         """Add a new section"""
