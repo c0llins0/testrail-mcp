@@ -162,6 +162,28 @@ npx @modelcontextprotocol/inspector \
 
 This will open a web interface where you can explore and test all the available tools and resources.
 
+### Project-specific custom fields (add_case / update_case)
+
+Some TestRail projects require custom fields when adding or updating cases (e.g. **Dropbox Web** requires `custom_dbx_core_component_name`, `custom_automation_status`, `custom_jira_component`, etc.).
+
+**Option 1 – JSON file (recommended for long payloads)**  
+Use `custom_fields_file` with a path to a JSON file. The server reads the file and sends its contents as the custom fields. This avoids truncation or typos when passing large JSON in the tool call.
+
+- Example file `config/dropbox_web_custom_fields.json` (in this repo):
+  ```json
+  {"custom_dbx_core_component_name":53,"custom_dbx_component_owning_team":1,"custom_automation_status":[1],"custom_jira_component":"<p>-</p>"}
+  ```
+- Call: `add_case(..., custom_fields_file="/path/to/testrail-mcp/config/dropbox_web_custom_fields.json")`  
+  (Path can be relative to the server's working directory.)
+
+**Option 2 – inline**  
+Use `custom_fields` with a dict or a JSON string. The server accepts either; if the client sends a string, it is parsed with `json.loads` (then `ast.literal_eval` as fallback for Python repr-style strings).
+
+- `custom_preconds`: Preconditions for the test case (optional).
+- `custom_steps_separated`: List of `{content, expected, ...}` or a JSON string.
+- `custom_steps_file`: Path to a JSON file. For `add_case`, the file must be a list of steps. For `update_case`, the file can be a list of steps or a dict keyed by `case_id` (string or int) so one file can hold steps for multiple cases. If both `custom_steps_separated` and `custom_steps_file` are set, the inline value wins.
+- `custom_fields` and `custom_fields_file`: If both are set, the file is applied first, then `custom_fields` is merged on top.
+
 ## Development
 
 This server is built using:
